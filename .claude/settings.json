@@ -1,0 +1,31 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.sh\"",
+            "commandWindows": "node \"$env:CLAUDE_PROJECT_DIR\\dist\\hooks\\session-start.js\"",
+            "timeout": 10,
+            "statusMessage": "Loading memory snapshot..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-capture.sh\"",
+            "commandWindows": "node \"$env:CLAUDE_PROJECT_DIR\\dist\\hooks\\stop-capture.js\"",
+            "timeout": 30,
+            "statusMessage": "Saving memory..."
+          }
+        ]
+      }
+    ]
+  }
+}

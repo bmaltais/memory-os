@@ -1,0 +1,13 @@
+{
+  "snapshotMaxChars": 32000,
+  "shortTermMaxFacts": 50,
+  "chunkTokens": 500,
+  "chunkOverlap": 50,
+  "retrievalTopK": 10,
+  "confidenceThreshold": 0.72,
+  "embeddingDimensions": 384,
+  "database": {
+    "mode": "local",
+    "path": ".claude/memory/brain/memory.db"
+  }
+}

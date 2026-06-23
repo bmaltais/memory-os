@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.claude/memory/brain/
+.claude/memory/logs/
+.claude/memory/memory.md
+.claude/memory/today.md
+.claude/settings.local.json
+.grok/rules/memory-snapshot.md
+*.db

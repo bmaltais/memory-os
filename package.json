@@ -1,0 +1,24 @@
+{
+  "name": "memory-os",
+  "version": "0.1.0",
+  "description": "memory-os — multi-agent frozen snapshots, capture hooks, hybrid recall",
+  "type": "module",
+  "bin": {
+    "memory-os": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "dev": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "commander": "^13.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
