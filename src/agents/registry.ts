@@ -9,11 +9,17 @@ import {
   listGrokSessionDirs,
   resolveGrokTranscript,
 } from './grok.js';
+import {
+  formatPiSessionStartOutput,
+  listPiSessionFiles,
+  resolvePiTranscript,
+} from './pi.js';
 
 export function resolveTranscript(
   input: NormalizedHookInput
 ): SessionTranscript | null {
   if (input.agent === 'grok') return resolveGrokTranscript(input);
+  if (input.agent === 'pi') return resolvePiTranscript(input);
   return resolveClaudeTranscript(input);
 }
 
@@ -23,6 +29,7 @@ export function formatSessionStartOutput(
   snapshot: string
 ): SessionStartOutput {
   if (agent === 'grok') return formatGrokSessionStartOutput(root, snapshot);
+  if (agent === 'pi') return formatPiSessionStartOutput(root, snapshot);
   return formatClaudeSessionStartOutput(snapshot);
 }
 
@@ -58,6 +65,18 @@ export function listBackfillSources(
         sessionId: session.sessionId,
         transcriptPath: session.chatHistory,
         format: 'grok-chat-history',
+      });
+    }
+  }
+
+  if (agents.includes('pi')) {
+    for (const path of listPiSessionFiles(cwd)) {
+      const sessionId = path.split('/').pop()!.replace('.jsonl', '');
+      sources.push({
+        agent: 'pi',
+        sessionId,
+        transcriptPath: path,
+        format: 'pi-sessions',
       });
     }
   }

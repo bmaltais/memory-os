@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import type { AgentId } from './agents/types.js';
 
 const ConfigSchema = z.object({
   snapshotMaxChars: z.number().default(32_000),
@@ -21,6 +22,24 @@ const ConfigSchema = z.object({
 export type MemoryConfig = z.infer<typeof ConfigSchema>;
 
 let cached: MemoryConfig | null = null;
+
+/**
+ * Returns the database file path for the given agent.
+ * Uses the configured path template, substituting agent-specific prefix.
+ */
+export function resolveDbPath(root: string, agent: AgentId = 'claude'): string {
+  const config = loadConfig(root);
+  let basePath = config.database.path;
+
+  // Swap the agent-specific prefix in the path.
+  if (agent === 'pi') {
+    basePath = basePath.replace(/\.claude\/memory/, '.pi/memory');
+  } else if (agent === 'grok') {
+    basePath = basePath.replace(/\.claude\/memory/, '.grok/memory');
+  }
+
+  return resolve(root, basePath);
+}
 
 export function loadConfig(root = process.cwd()): MemoryConfig {
   if (cached) return cached;

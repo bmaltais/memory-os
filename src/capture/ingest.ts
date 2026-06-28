@@ -1,8 +1,9 @@
 import { appendFileSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import type { AgentId } from '../agents/types.js';
 import type { MemoryDb } from '../db/client.js';
-import { loadConfig } from '../config.js';
+import { resolveDbPath, loadConfig } from '../config.js';
 import { hashEmbed } from '../embed/hash.js';
 import type { TurnPayload } from './extract-turn.js';
 import type { PromotionResult } from './classify.js';
@@ -14,13 +15,14 @@ export type IngestResult = {
   logPath: string;
 };
 
-function todayLogPath(root: string): string {
+function todayLogPath(root: string, agent: AgentId): string {
+  const subdir = agent === 'grok' ? '.grok/memory' : agent === 'pi' ? '.pi/memory' : '.claude/memory';
   const day = new Date().toISOString().slice(0, 10);
-  return resolve(root, `.claude/memory/logs/${day}.md`);
+  return resolve(root, `${subdir}/logs/${day}.md`);
 }
 
-function appendDailyLog(root: string, turn: TurnPayload): string {
-  const logPath = todayLogPath(root);
+function appendDailyLog(root: string, turn: TurnPayload, agent: AgentId): string {
+  const logPath = todayLogPath(root, agent);
   mkdirSync(dirname(logPath), { recursive: true });
   const entry = [
     '',
@@ -36,7 +38,8 @@ function appendDailyLog(root: string, turn: TurnPayload): string {
   ].join('\n');
   appendFileSync(logPath, entry, 'utf8');
 
-  const todayPtr = resolve(root, '.claude/memory/today.md');
+  const subdir = agent === 'grok' ? '.grok/memory' : agent === 'pi' ? '.pi/memory' : '.claude/memory';
+  const todayPtr = resolve(root, `${subdir}/today.md`);
   writeFileSync(
     todayPtr,
     `# Today\n\nLog: \`${logPath}\`\n\nLast updated: ${turn.timestamp}\n`,
@@ -45,7 +48,7 @@ function appendDailyLog(root: string, turn: TurnPayload): string {
   return logPath;
 }
 
-function regenerateMemoryMd(db: MemoryDb, root: string): void {
+function regenerateMemoryMd(db: MemoryDb, root: string, agent: AgentId): void {
   const config = loadConfig(root);
   const facts = db
     .prepare(
@@ -70,7 +73,8 @@ function regenerateMemoryMd(db: MemoryDb, root: string): void {
     ),
     '',
   ];
-  const memPath = resolve(root, '.claude/memory/memory.md');
+  const subdir = agent === 'grok' ? '.grok/memory' : agent === 'pi' ? '.pi/memory' : '.claude/memory';
+  const memPath = resolve(root, `${subdir}/memory.md`);
   mkdirSync(dirname(memPath), { recursive: true });
   writeFileSync(memPath, lines.join('\n'), 'utf8');
 }
@@ -82,7 +86,8 @@ export function ingestTurn(
   promotion: PromotionResult
 ): IngestResult {
   const config = loadConfig(root);
-  const logPath = appendDailyLog(root, turn);
+  const agent: AgentId = turn.agent;
+  const logPath = appendDailyLog(root, turn, agent);
   const combined = `User: ${turn.userText}\n\nAssistant: ${turn.assistantText}`;
   const chunks = chunkText(combined, config.chunkTokens, config.chunkOverlap);
 
@@ -127,14 +132,15 @@ export function ingestTurn(
       upsert.run(randomUUID(), fact, category, logPath, turn.sessionId);
       factsPromoted++;
     }
-    regenerateMemoryMd(db, root);
+    regenerateMemoryMd(db, root, agent);
   }
 
   return { chunksWritten: chunks.length, factsPromoted, logPath };
 }
 
-export function seedMemoryFiles(root: string): void {
-  const base = resolve(root, '.claude/memory');
+export function seedMemoryFiles(root: string, agent: AgentId = 'claude'): void {
+  const subdir = agent === 'grok' ? '.grok/memory' : agent === 'pi' ? '.pi/memory' : '.claude/memory';
+  const base = resolve(root, subdir);
   mkdirSync(join(base, 'logs'), { recursive: true });
   const defaults: Record<string, string> = {
     'soul.md': '# Soul\n\nYou are a precise, citation-first assistant.\n',

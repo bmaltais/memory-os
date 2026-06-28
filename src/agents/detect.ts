@@ -4,6 +4,9 @@ export function detectAgentFromEnv(): AgentId {
   if (process.env.GROK_HOOK_EVENT || process.env.GROK_SESSION_ID) {
     return 'grok';
   }
+  if (process.env.PI_CODING_AGENT_SESSION_ID || process.env.PI_CODING_AGENT_DIR) {
+    return 'pi';
+  }
   return 'claude';
 }
 
@@ -15,6 +18,9 @@ export function detectAgentFromHook(input: HookEventInput): AgentId {
     return 'grok';
   }
   if (process.env.GROK_SESSION_ID) return 'grok';
+  if (process.env.PI_CODING_AGENT_SESSION_ID || process.env.PI_CODING_AGENT_DIR) {
+    return 'pi';
+  }
   return 'claude';
 }
 

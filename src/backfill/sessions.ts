@@ -5,6 +5,7 @@ import { ingestTurn } from '../capture/ingest.js';
 import { listBackfillSources } from '../agents/registry.js';
 import { iterateClaudeJsonlTurns } from '../parsers/claude-jsonl.js';
 import { iterateGrokChatHistoryTurns } from '../parsers/grok-chat-history.js';
+import { iteratePiSessionsTurns } from '../parsers/pi-sessions.js';
 import type { TurnPayload } from '../capture/extract-turn.js';
 
 export type BackfillReport = {
@@ -23,12 +24,16 @@ function sessionAlreadyImported(db: MemoryDb, sessionId: string): boolean {
 }
 
 function* iterateTranscriptTurns(
-  format: 'claude-jsonl' | 'grok-chat-history',
+  format: 'claude-jsonl' | 'grok-chat-history' | 'pi-sessions',
   path: string,
   sessionId: string
 ): Generator<TurnPayload> {
   if (format === 'grok-chat-history') {
     yield* iterateGrokChatHistoryTurns(path, sessionId);
+    return;
+  }
+  if (format === 'pi-sessions') {
+    yield* iteratePiSessionsTurns(path, sessionId);
     return;
   }
   yield* iterateClaudeJsonlTurns(path, sessionId);
@@ -46,6 +51,7 @@ export function backfillProject(
   const byAgent: BackfillReport['byAgent'] = {
     claude: { sessions: 0, turns: 0, skipped: 0 },
     grok: { sessions: 0, turns: 0, skipped: 0 },
+    pi: { sessions: 0, turns: 0, skipped: 0 },
   };
 
   let sessionsProcessed = 0;

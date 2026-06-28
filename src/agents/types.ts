@@ -1,4 +1,4 @@
-export type AgentId = 'claude' | 'grok';
+export type AgentId = 'claude' | 'grok' | 'pi';
 
 export type HookEventInput = Record<string, unknown>;
 
@@ -10,7 +10,7 @@ export type NormalizedHookInput = {
 };
 
 export type SessionTranscript = {
-  format: 'claude-jsonl' | 'grok-chat-history';
+  format: 'claude-jsonl' | 'grok-chat-history' | 'pi-sessions';
   path: string;
 };
 

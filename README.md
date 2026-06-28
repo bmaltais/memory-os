@@ -1,6 +1,6 @@
 # memory-os
 
-Multi-agent memory for AI coding assistants. **memory-os** gives Claude Code, Grok, and other harnesses durable, cited, semantic recall — without relying on each agent's built-in memory.
+Multi-agent memory for AI coding assistants. **memory-os** gives Claude Code, Grok, and pi durable, cited, semantic recall — without relying on each agent's built-in memory.
 
 Decisions, pricing, client context, and architecture choices survive across sessions. When you ask *"what did we decide about pricing?"* in completely different words six months later, memory-os finds the answer and points to the exact conversation behind it. If it doesn't know, it says so.
 
@@ -9,11 +9,11 @@ Decisions, pricing, client context, and architecture choices survive across sess
 | Capability | Description |
 |------------|-------------|
 | **Frozen snapshot** | A capped context bundle injected at session start (`soul`, `user`, short-term facts, today's log) |
-| **Automatic capture** | Every turn saved to markdown logs + SQLite after the Stop hook fires |
+| **Automatic capture** | Every turn saved to markdown logs + SQLite after each turn completes |
 | **Hybrid recall** | FTS5 keyword search + hash embeddings, fused and reranked |
 | **Citations** | Answers include source path, line numbers, session ID, and date |
 | **Honesty** | Returns `confidence: "none"` when nothing scores above threshold — no fabrication |
-| **Backfill** | Import prior Claude Code (`.jsonl`) and Grok (`chat_history.jsonl`) sessions |
+| **Backfill** | Import prior Claude Code (`.jsonl`), Grok (`chat_history.jsonl`), and pi (session JSONL) sessions |
 
 Team scoping via Postgres RLS is planned (Phase 6). Solo mode runs fully local with zero cloud dependencies.
 
@@ -45,7 +45,7 @@ flowchart LR
 **Three tiers of retrieval:**
 
 1. **Frozen snapshot** — recent facts already in context at session start
-2. **Short-term file** — `.claude/memory/memory.md` (max 50 promoted facts)
+2. **Short-term file** — agent-specific memory (`.claude/memory/memory.md`, `.grok/memory/memory.md`, or `.pi/memory/memory.md`) (max 50 promoted facts)
 3. **Long-term search** — semantic + keyword search over chunked conversation history
 
 ## Requirements
@@ -63,17 +63,17 @@ npm run build
 memory-os migrate
 ```
 
-`migrate` seeds memory files under `.claude/memory/` and creates the SQLite database.
+`migrate` seeds memory files under the agent-specific directory and creates the SQLite database.
 
 ### Edit your context files
 
-| File | Purpose |
-|------|---------|
-| `.claude/memory/soul.md` | Agent operating principles |
-| `.claude/memory/user.md` | Your preferences and business context |
-| `.claude/memory/memory.md` | Auto-managed short-term facts (do not hand-edit heavily) |
-| `.claude/memory/today.md` | Pointer to today's daily log |
-| `.claude/memory/logs/YYYY-MM-DD.md` | Daily conversation archives |
+Memory files are agent-scoped. Use the `--agent` flag to specify which agent's context to edit:
+
+| Agent | Path |
+|-------|------|
+| `claude` | `.claude/memory/soul.md`, `.claude/memory/user.md`, `.claude/memory/memory.md`, `.claude/memory/today.md`, `.claude/memory/logs/YYYY-MM-DD.md` |
+| `grok` | `.grok/memory/soul.md`, `.grok/memory/user.md`, `.grok/memory/memory.md`, `.grok/memory/today.md`, `.grok/memory/logs/YYYY-MM-DD.md` |
+| `pi` | `.pi/memory/soul.md`, `.pi/memory/user.md`, `.pi/memory/memory.md`, `.pi/memory/today.md`, `.pi/memory/logs/YYYY-MM-DD.md` |
 
 ### Backfill prior sessions
 
@@ -85,6 +85,7 @@ memory-os backfill --agent all
 |-------|----------------|
 | `claude` | `~/.claude/projects/<encoded-path>/*.jsonl` |
 | `grok` | `~/.grok/sessions/<encoded-path>/*/chat_history.jsonl` |
+| `pi` | `~/.pi/agent/sessions/--<path>--/*.jsonl` |
 
 ### Search memory
 
@@ -94,7 +95,7 @@ memory-os recall "what did we decide about pricing?" --synthesize
 
 ## Agent setup
 
-memory-os uses **command hooks** — not prompt or agent hooks. Adapters exist for Claude Code and Grok.
+memory-os integrates with each agent differently. Claude Code and Grok use shell command hooks; pi uses a TypeScript extension.
 
 ### Claude Code
 
@@ -124,6 +125,32 @@ echo "$(pwd)" >> ~/.grok/trusted-hook-projects
 
 The Grok memory skill lives at `.grok/skills/memory/SKILL.md`.
 
+### Pi
+
+Pi integration uses a TypeScript extension in `.pi/extensions/memory-os.ts`.
+
+The extension:
+- Seeds memory files in `.pi/memory/` on session start
+- Injects the frozen snapshot as a custom message via `before_agent_start`
+- Captures each turn into SQLite + markdown logs via `turn_end`
+- Writes a snapshot to `.pi/rules/memory-snapshot.md`
+
+The pi memory skill lives at `.pi/skills/memory-os/SKILL.md`.
+
+To use it, install the extension:
+
+```bash
+# Link the project's .pi/extensions into your pi config
+ln -s $(pwd)/.pi/extensions ~/.pi/agent/extensions/memory-os
+```
+
+Or add it to `~/.pi/agent/settings.json`:
+
+```json
+{
+  "extensions": ["./path/to/memory-os/.pi/extensions/memory-os.ts"]
+}
+
 ## CLI reference
 
 | Command | Description |
@@ -132,7 +159,7 @@ The Grok memory skill lives at `.grok/skills/memory/SKILL.md`.
 | `memory-os snapshot` | Print the frozen snapshot bundle |
 | `memory-os capture <json-file>` | Ingest a turn from Stop-hook JSON (debug) |
 | `memory-os recall <query>` | Search memory; add `--synthesize` for cited answer |
-| `memory-os backfill` | Import prior sessions (`--agent claude,grok,all`) |
+| `memory-os backfill` | Import prior sessions (`--agent claude,grok,pi,all`) |
 
 Development shorthand:
 
@@ -166,7 +193,7 @@ npm run dev -- recall "pricing tiers" --synthesize
 memory-os/
 ├── src/                  # TypeScript source
 │   ├── cli.ts            # CLI entrypoint
-│   ├── agents/           # Claude + Grok adapters
+│   ├── agents/           # Claude, Grok, and Pi adapters
 │   ├── capture/          # Turn extraction, classification, ingest
 │   ├── snapshot/         # Frozen snapshot builder
 │   ├── retrieve/         # Hybrid search + citations
@@ -174,6 +201,10 @@ memory-os/
 │   └── hooks/            # SessionStart + Stop hook scripts
 ├── .claude/              # Claude Code hooks, skills, memory files
 ├── .grok/                # Grok hooks, skills, rules
+├── .pi/                  # Pi extension and skill
+│   ├── extensions/memory-os.ts
+│   ├── skills/memory-os/SKILL.md
+│   └── rules/
 ├── memory.config.json
 ├── memory-os-reference.md
 └── docs/plans/2026-06-23-memory-os.md

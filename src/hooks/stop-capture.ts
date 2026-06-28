@@ -23,8 +23,10 @@ async function main(): Promise<void> {
   const turn = extractTurn(input);
   if (!turn) process.exit(0);
 
-  seedMemoryFiles(root);
-  const db = openDb(root);
+  const agent = turn.agent;
+
+  seedMemoryFiles(root, agent);
+  const db = openDb(root, agent);
   try {
     const promotion = classifyForShortTerm(turn);
     ingestTurn(db, root, turn, promotion);

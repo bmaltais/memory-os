@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { loadConfig } from '../config.js';
+import type { AgentId } from '../agents/types.js';
+import { resolveDbPath, loadConfig } from '../config.js';
 import { SCHEMA_SQL } from './schema.js';
 
 export type MemoryDb = DatabaseSync;
@@ -12,9 +13,9 @@ export function createTestDb(): MemoryDb {
   return db;
 }
 
-export function openDb(root = process.cwd()): MemoryDb {
+export function openDb(root = process.cwd(), agent: AgentId = 'claude'): MemoryDb {
   const config = loadConfig(root);
-  const dbPath = resolve(root, config.database.path);
+  const dbPath = resolveDbPath(root, agent);
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   runMigrations(db);
